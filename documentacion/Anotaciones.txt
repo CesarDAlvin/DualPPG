@@ -1,0 +1,246 @@
+para la parte d emedir la presión
+para que no se cruce con la siguiente etapa, por lo que se agrego un recuperación posturan en la etapa 1 y 2
+se suben las piernas a media lectura de0. presión
+
+
+Informacion de conexion del AD8232
+La información representada en la imagen es **100 % veraz y técnicamente correcta** según los estándares clínicos (sistema de Einthoven) y las especificaciones del módulo de ECG **AD8232**:
+
+### Verificación punto por punto:
+
+1. **Definición de Derivación I (D I):**
+* **Fórmula estándar:** $D\ I = LA - RA$ (Brazo Izquierdo $-$ Brazo Derecho).
+* **Polaridad:** El brazo derecho es el polo negativo ($-$) y el brazo izquierdo es el polo positivo ($+$).
+* **Dirección del vector:** De derecha a izquierda ($RA \to LA$).
+* *En la imagen:* Se indica correctamente `RA (-) ──► LA (+)` y `Derivación I (D I)`.
+
+
+2. **Código de colores (Estándar IEC / Kits AD8232):**
+* **ROJO (RA / Right Arm):** Muñeca derecha (electrodo negativo $-$).
+* **AMARILLO (LA / Left Arm):** Muñeca izquierda (electrodo positivo $+$).
+* **VERDE (RL / Right Leg):** Pierna/tobillo derecho (electrodo de referencia / tierra / GND para supresión de ruido de modo común, RLD).
+* *En la imagen:* Los tres colores coinciden con exactitud y se conectan a los extremos corporales correspondientes.
+
+
+3. **Orientación anatómica:**
+* La vista es anterior (frontal del paciente).
+* El brazo derecho del paciente (**Derecha**) se encuentra a la izquierda del observador.
+* El brazo izquierdo del paciente (**Izquierda**) se encuentra a la derecha del observador.
+* *En la imagen:* Las etiquetas de `DERECHA` e `IZQUIERDA` están colocadas de forma anatómicamente correcta.
+
+
+4. **Conexiones al módulo AD8232:**
+* Los cables rojo, amarillo y verde se conectan al jack de 3.5 mm que va directo al módulo AD8232, donde el chip procesa la señal diferencial entre RA y LA usando RL como tierra.
+
+
+Razon de configuracion de los parametros en codigo
+Cada combinación configura una característica específica.
+Parámetro	Bits	Resultado
+Rango del ADC óptico	01	4096 nA
+Frecuencia de muestreo	011	400 Hz
+Ancho del pulso	        11	411 µs
+Resolución asociada	11	18 bits
+
+
+Estas combinaciones se obtienen de las tablas 5, 6 y 7 de la hoja de datos del fabricante. analog.com
+
+
+Retencion de zeros
+Retención de orden cero
+La función:
+irEnInstante()
+
+Busca la última muestra óptica disponible cuya marca de tiempo sea anterior o igual al instante de adquisición del ECG.
+
+Supongamos el siguiente ejemplo ilustrativo.
+Tiempo (µs)	ECG	PPG oreja	PPG dedo
+0	2040	145000	160000
+1000	2050	145000	160000
+2000	2070	145000	160000
+3000	2100	145120	160150
+4000	2150	145120	160150
+5000	2200	145250	160300
+6000	2250	145250	160300
+7000	2300	145250	160300
+8000	2280	145390	160440
+
+
+Observa que los valores del ECG cambian en cada fila, mientras que los valores de PPG se repiten durante dos o tres filas.
+
+Esto se denomina retención de orden cero o Zero-Order Hold (ZOH) y es precisamente el procedimiento que solicita el profesor.
+
+Posteriormente, MATLAB realiza la reconstrucción mediante interpolación cúbica.
+
+Hay una limitación que debes conocer. El firmware conserva internamente los tiempos de interrupción de cada PPG, pero el CSV únicamente transmite el tiempo del ECG. Por ello, MATLAB puede aproximar los instantes de actualización óptica a partir de los cambios de valor, con la resolución temporal de las filas registradas.
+
+
+
+Uso de FreeRTOS
+Se implementó una arquitectura de adquisición concurrente mediante FreeRTOS, aprovechando los dos núcleos del ESP32. En el núcleo 0 se asignaron dos tareas independientes para la adquisición de las señales fotopletismográficas a 400 Hz mediante interrupciones físicas, mientras que en el núcleo 1 se asignó la adquisición del ECG a 1000 Hz mediante un temporizador de hardware.
+
+Los sensores MAX30102 se configuraron mediante acceso directo a sus registros internos y se utilizaron dos buses I²C independientes debido a que ambos dispositivos comparten la dirección 0x57.
+
+Asimismo, se implementaron historiales de muestras, notificaciones entre interrupciones y tareas, marcas temporales en microsegundos y mecanismos de detección de pérdidas para mantener la correspondencia temporal entre las señales y permitir su posterior procesamiento en MATLAB.
+En tu proyecto, la importancia de esta arquitectura radica en que vas a calcular:
+\[
+\Delta PTT_{dual}=t_{PPG,dedo}-t_{PPG,oreja}
+\]
+Por lo tanto, cualquier retraso introducido por el procesamiento del microcontrolador podría afectar la diferencia temporal que buscas medir.
+
+FreeRTOS organiza la ejecución, las interrupciones indican cuándo adquirir los datos, los registros configuran los sensores y las marcas temporales permiten relacionar las tres señales.
+
+
+
+Justificacion de uso de firmware con direcciones en vez de la libreria Sparkfun
+
+
+Se evaluaron dos implementaciones de firmware para la adquisición simultánea de ECG y fotopletismografía diferencial. La primera utiliza comunicación I²C mediante acceso directo a los registros del MAX30102, mientras que la segunda emplea la librería SparkFun MAX3010x.
+
+Ambas implementaciones conservan la arquitectura multitarea mediante FreeRTOS, la distribución de procesamiento entre los dos núcleos del ESP32 y las frecuencias nominales establecidas en el protocolo experimental.
+
+Se seleccionó la implementación mediante registros directos debido al mayor control sobre la configuración del sensor, la lectura del FIFO y la correspondencia entre las interrupciones físicas y las muestras adquiridas. Durante la evaluación mediante simulación se identificaron consultas adicionales en la implementación con SparkFun que podían alterar dicha correspondencia temporal.
+
+¿Por qué es importante este problema para el proyecto?
+El objetivo principal de tu práctica es calcular:
+\[
+\Delta PTT_{dual}
+=
+t_{PPG,dedo}-t_{PPG,oreja}
+\]
+Supongamos que experimentalmente tienes los siguientes tiempos.
+\[
+t_{PPG,oreja}=180\,ms
+\]
+\[
+t_{PPG,dedo}=250\,ms
+\]
+Entonces:
+\[
+\Delta PTT_{dual}=250-180
+\]
+\[
+\boxed{\Delta PTT_{dual}=70\,ms}
+\]
+Si uno de los canales presenta un desplazamiento de 2.5 ms, podrías obtener:
+\[
+\Delta PTT_{dual}=67.5\,ms
+\]
+El error relativo sería:
+\[
+E_r=\frac{|70-67.5|}{70}(100)
+\]
+\[
+\boxed{E_r=3.57\%}
+\]
+Si ambos canales se desplazaran exactamente igual, el desplazamiento común podría cancelarse en la resta. Sin embargo, los sensores trabajan independientemente y esa igualdad no está garantizada.
+
+El PAT respecto al ECG también podría verse afectado.
+
+Esto tendría repercusiones sobre los cálculos posteriores de:
+- Tiempo de tránsito del pulso.
+- Velocidad de onda de pulso (PWV).
+- Regresión de presión arterial.
+- Coeficiente de determinación \(R^2\).
+- Error cuadrático medio (RMSE).
+El ejemplo es ilustrativo. El error experimental real debe determinarse con mediciones.
+
+
+Importancia de la etapa de piernas y la ecuacion que elimina pep
+Etapa 2. Elevación pasiva de piernas
+Duración de 20 segundos de estabilización y 120 segundos de medición.
+
+El participante eleva ambas piernas extendidas y apoya los talones sobre un banco, manteniendo el torso recto.
+
+La maniobra pretende modificar el retorno venoso y la precarga cardiaca para estudiar su influencia sobre los tiempos de llegada del pulso.
+
+Esta es una de las etapas más importantes del proyecto.
+
+El tiempo de llegada del pulso se expresa como:
+\[
+PAT=PEP+PTT
+\]
+Donde:
+- PEP es el periodo de preeyección ventricular.
+- PTT es el tiempo de tránsito de la onda de pulso.
+El PAT medido desde el ECG incluye ambos componentes. pubmed.ncbi.nlm.nih.gov
+
+Al utilizar los dos sensores ópticos:
+\[
+PAT_{dedo}=PEP+PTT_{dedo}
+\]
+\[
+PAT_{oreja}=PEP+PTT_{oreja}
+\]
+Restando ambas expresiones para un mismo latido:
+\[
+\boxed{\Delta PTT_{dual}=PTT_{dedo}-PTT_{oreja}}
+\]
+El componente común PEP se cancela.
+
+La hipótesis de la práctica es observar cambios en el PAT mientras el ΔPTT permanece relativamente estable. Esto deberá comprobarse experimentalmente con los datos obtenidos.
+
+Esta decisión busca reducir las fuentes de error instrumental asociadas con la estimación del tiempo diferencial de tránsito del pulso.
+
+
+
+
+Respecto al snr menor a 12 dB en ECG
+El ECG tiene dos funciones fundamentales en nuestro análisis:
+- Identificar los picos R para calcular el PAT.
+- Permitir el emparejamiento de los pulsos ópticos correspondientes al mismo ciclo cardíaco.
+El ΔPTT se obtiene directamente de la diferencia temporal entre ambas PPG. Por ello, un ECG inferior a 12 dB puede seguir siendo aprovechable si permite detectar correctamente los picos R.
+
+
+el manguito(una duda que tenia sobre que era, no neceario en el reporte)
+El manguito es el brazalete inflable del baumanómetro que le colocaron al sujeto en el brazo izquierdo. La práctica lo menciona como parte del equipo al indicar «disparar el baumanómetro». Se refiere a iniciar la medición con ese aparato. El brazalete se infla y se desinfla, y el equipo registra la presión y el pulso.
+
+
+
+Respecto a la toma de muestras y la cantidad de sujetos
+Se completaron cuatro de los seis registros experimentales previstos inicialmente. Durante el proceso de adquisición se presentaron bloqueos intermitentes en la comunicación I²C de los sensores ópticos, lo que hizo necesario repetir diversas mediciones para obtener registros adecuados.
+
+Previamente a las adquisiciones definitivas se realizaron pruebas piloto destinadas a evaluar la morfología de la onda de pulso, la estabilidad de las señales y la relación señal-ruido de ambos canales fotopletismográficos.
+
+El tiempo destinado a dichas verificaciones y repeticiones limitó la posibilidad de completar el tamaño de muestra establecido. En consecuencia, los resultados deberán interpretarse considerando el carácter exploratorio del estudio y las limitaciones para su generalización.
+
+
+
+
+2. ¿Por qué se excluían los valores no positivos?
+Aquí existe una distinción importante. Lo que resultaba negativo era la diferencia entre los tiempos de detección de ambas señales, no necesariamente sus derivadas.
+
+La práctica establece:
+\[
+\Delta PTT=t_{\text{dedo}}-t_{\text{oreja}}
+\]
+Por ejemplo:
+Llegada a oreja	Llegada a dedo	ΔPTT
+150 ms	230 ms	+80 ms
+230 ms	150 ms	−80 ms
+200 ms	200 ms	0 ms
+La exclusión de valores no positivos fue un criterio interno que incorporé. La práctica no exige explícitamente esa exclusión.
+
+Sin embargo, existe un problema matemático al calcular:
+\[
+PWV=\frac{L_{\text{brazo}}-L_{\text{oreja}}}{\Delta PTT}
+\]
+Un denominador cero produce una división indefinida. Uno negativo produce una velocidad negativa para la diferencia de distancias considerada. Además, el modelo logarítmico necesita tiempos positivos.
+
+La nueva versión conserva los valores negativos y ceros para estudiarlos, calcula estadísticas con signo y obtiene también el PAT independientemente de la detección de la oreja. Mantiene los criterios anteriores para calcular la PWV y ajustar los modelos principales.
+3. El problema particular del sujeto 01
+Tus resultados merecen especial atención.
+Etapa	Pares positivos	No positivos	Aprovechamiento
+E1	38/44	6	86.36 %
+E2	9/45	36	20.00 %
+E3	2/46	43	4.35 %
+En E3 también quedó un ciclo sin emparejar.
+
+El problema estadístico es considerable. Por ejemplo, los 45.22 ms de ΔPTT en E2 representan únicamente nueve latidos seleccionados. Si incorporáramos los otros 36 valores no positivos, la media con signo sería, como máximo, 9.04 ms.
+
+Esto demuestra cuánto puede influir el criterio de selección.
+
+Mantengo como controles internos un mínimo de tres pares válidos y un aprovechamiento del 50 %. E2 y E3 permanecerán disponibles para su revisión, aunque quedarán fuera de las regresiones mientras incumplan esos criterios.
+
+Conviene investigar la polaridad, sincronización, detección de pendientes y los avisos del ESP32 antes de atribuir esos resultados a un fenómeno fisiológico.
+
+Sobre lo hecho en esta practica
