@@ -1,0 +1,283 @@
+% !TeX program = pdflatex
+% !TeX encoding = UTF-8
+% Plantilla de la práctica 6, IEEEtran en modo conference.
+% Ubicación del fuente: articulo/. Gráficas originales de MATLAB: articulo/figuras/.
+% Se usan 10 PNG: 2 de captura, 5 del análisis de S02 y 3 del grupo.
+% Usar las exportaciones PNG originales de las gráficas que se indican abajo.
+% Las referencias WebP en los comentarios identifican los adjuntos de la revisión.
+\documentclass[conference,letterpaper,10pt]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish,es-tabla,es-nodecimaldot]{babel}
+\usepackage{amsmath,booktabs,graphicx,url}
+\usepackage[hidelinks,pdfencoding=auto]{hyperref}
+\usepackage{float}
+\hypersetup{pdftitle={Fotopletismografía diferencial y estimación de la presión arterial con ECG y dos sensores ópticos},pdfauthor={César Arturo del Ángel Alvino},pdflang={es-MX}}
+\graphicspath{{figuras/}{articulo/figuras/}}
+\urlstyle{same}
+\addto\captionsspanish{\renewcommand{\abstractname}{Resumen}\renewcommand{\figurename}{Fig.}\renewcommand{\tablename}{Tabla}\renewcommand{\refname}{Referencias}}
+\renewcommand{\IEEEkeywordsname}{Palabras clave}
+\makeatletter
+\newcommand{\piedefigura}{\def\@captype{figure}\caption}
+\newcommand{\titulodetabla}{\def\@captype{table}\caption}
+\makeatother
+\newcommand{\de}[2]{\ensuremath{#1\,\mathord\pm\,#2}}
+\newcommand{\DPT}{\ensuremath{\Delta\mathrm{PTT}}}
+\newcommand{\figura}[4][1]{\par\vspace{4pt}\noindent\begin{minipage}{\linewidth}\centering
+\includegraphics[width=#1\linewidth]{#2}\par
+\piedefigura{#3}\label{#4}\end{minipage}\par\vspace{5pt}}
+\setlength{\emergencystretch}{1em}
+\pagestyle{plain}
+\raggedbottom
+\begin{document}
+\title{Fotopletismografía diferencial y estimación de la presión arterial con ECG y dos sensores ópticos}
+\author{\IEEEauthorblockN{César Arturo del Ángel Alvino}
+\IEEEauthorblockA{Facultad de Instrumentación Electrónica, Universidad Veracruzana\\
+Tópicos Avanzados de Ingeniería en Instrumentación Electrónica II: Instrumentación Biomédica\\
+Docente: Dr. Pablo Samuel Luna Lozano\\
+Repositorio: \url{https://github.com/CesarDAlvin/DualPPG}}}
+\maketitle
+\thispagestyle{plain}
+% Planteamiento, participantes y construcción del instrumento.
+\begin{abstract}
+En cuatro voluntarios se compararon dos tiempos para estimar la presión arterial con el baumanómetro como referencia. El PAT se midió desde el pico R del electrocardiograma hasta el pulso en el dedo y el \DPT{} entre las marcas de oreja y dedo. Al elevar las piernas, la presión subió y el PAT se acortó en los cuatro. El intervalo R--oreja se acortó \de{5.71}{1.20}~ms y el cambio del \DPT{} osciló entre $-16.15$ y $+1.43$~ms. En las 11 etapas útiles, los menores errores de ajuste se obtuvieron con el PAT logarítmico para la sistólica (3.85~mmHg) y el PAT lineal para la diastólica (2.77~mmHg).
+\end{abstract}
+\begin{IEEEkeywords}
+Fotopletismografía, tiempo de llegada del pulso, presión arterial, preeyección, ESP32.
+\end{IEEEkeywords}
+
+\section{Introducción}
+\emph{¿Es posible estimar la presión arterial de una persona midiendo el tiempo que tarda en propagarse su onda de pulso por el sistema circulatorio?} Cuando aumenta la presión, las arterias pueden ofrecer mayor resistencia a la distensión y la onda puede viajar más rápido~\cite{mukkamala}. En un mismo recorrido, esto acortaría el tiempo de llegada.
+
+La dificultad está en decidir cuándo empezar a contar. El pico R del electrocardiograma (ECG) refleja la activación eléctrica de los ventrículos. La expulsión de sangre comienza después. Por eso, el tiempo de llegada del pulso al dedo (PAT) incluye parte del periodo de preeyección (PEP) además del tránsito de la onda por las arterias~\cite{zhang}.
+
+La fotopletismografía (PPG) detecta cambios locales de volumen sanguíneo. Para un mismo latido, $t_R$, $t_o$ y $t_d$ indican el pico R y las marcas de oreja y dedo. Si $c$ es la demora desde R hasta la eyección y $T_o$ y $T_d$ son los respectivos tiempos de propagación, entonces
+\begin{equation}
+\begin{aligned}
+ \mathrm{PAT}_d &= t_d-t_R=c+T_d,\\
+ \DPT &= t_d-t_o=(c+T_d)-(c+T_o)=T_d-T_o .
+\end{aligned}
+\label{eq:tiempos}
+\end{equation}
+La resta elimina la demora común $c$, aunque esta cambie entre latidos. La onda llega a la oreja y al dedo por ramas distintas. El \DPT{} mide cuánto más tarda en llegar a un sitio que al otro.
+
+Elevar las piernas puede modificar el llenado del corazón y la demora previa a la eyección. Se evaluó si el PAT cambiaba mientras el \DPT{} se mantenía estable y qué intervalo permitía estimar mejor las presiones sistólica (SBP) y diastólica (DBP) medidas con el baumanómetro.
+
+\newpage
+\section{Diseño experimental y adquisición}
+\subsection{Participantes y referencia de presión}
+Participaron tres hombres y una mujer (Tabla~\ref{tab:personas}). Cada persona firmó su consentimiento antes del registro. En las pruebas piloto se revisaron la forma del pulso y la calidad óptica. Los bloqueos de I$^2$C obligaron a repetir tomas e impidieron completar el tamaño y el balance por sexo solicitados en la guía~\cite{guia}.
+
+\par\smallskip\noindent\begin{minipage}{\columnwidth}
+\titulodetabla{Antropometría según la bitácora}\label{tab:personas}
+\centering\footnotesize\setlength{\tabcolsep}{2.5pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcrrrrr@{}}\toprule
+ID & Sexo & Edad & Estatura & Masa & Brazo & Oreja\\
+   &      & (años) & (cm) & (kg) & (cm) & (cm)\\\midrule
+S01&H&31&165&71&81&15\\
+S02&H&19&181&82&90&17\\
+S03&H&25&174&78&89&15\\
+S04&M&23&164&60&79&16\\\bottomrule
+\end{tabular*}
+\par\smallskip\raggedright H indica hombre y M, mujer. S02 abrevia \texttt{P2\_CADAA\_SUJ02}. Las longitudes se midieron desde la horquilla esternal hasta el índice y el lóbulo de la oreja del lado derecho.
+\end{minipage}\par\smallskip
+
+Con el participante sentado, la espalda apoyada y el brazo derecho a la altura del corazón, se obtuvo una lectura de presión y frecuencia de pulso por etapa. El baumanómetro OMRON 7144T se colocó en el brazo izquierdo para evitar comprimir el derecho, donde se registró la PPG del dedo.
+
+\subsection{Instrumentación y sincronización}
+El AD8232 registró el ECG en derivación I, con el positivo en la muñeca izquierda, el negativo en la derecha y la referencia en el tobillo derecho. La guía indica 3.3~V y computadora con batería~\cite{guia}. Un temporizador activó el ADC1 del ESP32 a 1~kHz (GPIO~34, 12~bits).
+
+Los MAX30102 comparten la dirección \texttt{0x57} y se leyeron por buses I$^2$C separados a 400~kHz. Para ajustarse al cableado, el firmware invirtió la asignación de la guía sin alterar el orden del CSV. En orden SDA/SCL/INT se usó \texttt{Wire} 18/19/26 en la oreja y \texttt{Wire1} 21/22/27 en el dedo.
+
+Se cubrieron con tela ambos sensores para reducir la luz ambiental. Operaron en modo SpO$_2$ a 400~Hz sin promediado (411~$\mu$s, 18~bits, 4096~nA)~\cite{max}. Los códigos del LED infrarrojo (IR, 880~nm) fueron \texttt{0x32} en oreja y \texttt{0x2A} en dedo. La lectura directa de registros permitió descartar muestras sin marca temporal inequívoca.
+% Adquisición de S02. Archivos de guardar_ProyectoFinal.m.
+\twocolumn[{\begin{minipage}{\textwidth}
+\centering
+% P2_CADAA_SUJ02_registro(1).webp
+\includegraphics[width=.91\linewidth]{P2_CADAA_SUJ02_registro.png}\par
+\piedefigura{Registro de S02. El amarillo indica los últimos 40~s y el verde, el rango objetivo del IR (40--75\,\% del ADC). Las líneas rojas señalan los avisos para medir la presión (140.02, 280.04 y 455.06~s). La alerta de MATLAB señala incidencias ópticas (36 en oreja y 55 en dedo).}\label{fig:registro}
+\par\vspace{4pt}
+% P2_CADAA_SUJ02_detalle(1).webp
+\includegraphics[width=.8\linewidth]{P2_CADAA_SUJ02_detalle.png}\par
+\piedefigura{Señales de S02 en una misma escala temporal. Cada columna muestra 5~s de ECG y PPG filtrados. La relación señal a ruido (SNR) indicada en cada panel corresponde a los 40~s completos de esa etapa antes del filtrado.}\label{fig:detalle}
+\end{minipage}\par\vspace{5pt}}]
+\subsection{Maniobras y ventanas de análisis}
+En S02 se guardaron 500\,066 filas en 500~s (órdenes S a X, Fig.~\ref{fig:registro}). Las tasas de ECG, oreja y dedo fueron 1000.00, 399.06 y 398.87~Hz. Tras 60~s de adaptación se midieron 120~s de reposo (E1). En E2 se elevaron las piernas con los talones apoyados y se esperaron 20~s antes de medir otros 120~s. La lectura de presión se inició a los 80~s de cada bloque de medición, lo que en E2 equivale a 100~s desde la elevación. Siguieron 60~s con los pies en el suelo (etapa 0).
+\newpage
+En E3 se apretó un ejercitador con la mano izquierda durante 75~s (esfuerzo isométrico de 5--6/10 en la escala de Borg CR-10). Al soltarlo se inició la lectura de presión y el registro continuó hasta los 120~s. Se analizaron los últimos 40~s de cada etapa (140--180, 280--320 y 460--500~s, Fig.~\ref{fig:detalle}). En E3 se cubrieron 35~s de la lectura prevista de 75 a 115~s. Esta ventana describe la recuperación y puede omitir el pico de presión del esfuerzo.
+% Análisis de S02. Figuras 1 a 5 de analisis_ProyectoFinal_Indi_v3.m.
+\clearpage
+\section{Procesamiento digital en MATLAB}
+\subsection{Sincronización y calidad de las señales}
+FreeRTOS atendió las PPG por interrupción física en el núcleo 0 y el ECG en el 1. El ESP32 transmitió a 460\,800 baudios la última lectura óptica en cada fila del ECG. Como el ECG se muestrea más rápido, los valores ópticos se repiten. Para alinear las señales a 1~kHz, MATLAB interpoló cada PPG mediante un \emph{spline} cúbico a partir de la primera muestra y los cambios de valor.
+
+% P2_CADAA_SUJ02_fig1_calidad.webp
+\figura{P2_CADAA_SUJ02_fig1_calidad.png}{A muestra la retención de orden cero (ZOH) y la interpolación de 40~ms del IR del dedo en S02, respecto a 131\,852 cuentas. B distingue las bandas de señal y ruido en reposo. Abajo se resume la SNR por etapa.}{fig:calidad}
+
+Antes de filtrar se estimó la densidad espectral de potencia por Welch~\cite{welch} con ventanas Hann de 4~s sin media y 50\,\% de solapamiento. Para $\mathrm{SNR}=10\log_{10}(P_s/P_n)$ se integraron las potencias de señal y ruido en 0.5--12 y 15--35~Hz para PPG, y 0.5--35 y 40--100~Hz para ECG. El umbral de 12~dB se aplicó a cada PPG (Fig.~\ref{fig:calidad}). En el ECG la SNR fue informativa.
+
+\subsection{Identificación de cada latido}
+Para evitar retrasos de fase se filtró en ambos sentidos con un Butterworth de cuarto orden (PPG de 0.5 a 15~Hz y ECG de 0.5 a 35~Hz). Se detectó el QRS por energía de la pendiente, con umbral adaptativo y separación mínima de 270~ms. Se invirtieron las PPG y se buscó su ascenso más rápido de 45 a 470~ms tras R, hasta 15~ms antes de la siguiente R.
+
+% P2_CADAA_SUJ02_fig2_fiduciales.webp
+\figura{P2_CADAA_SUJ02_fig2_fiduciales.png}{Un latido de S02 por etapa, normalizado por canal. Ambos tiempos terminan en la marca del dedo. El PAT se cuenta desde el pico R y el \DPT{} desde la máxima pendiente de la PPG de la oreja.}{fig:marcas}
+
+Se aceptaron ciclos continuos con ambas marcas en la ventana y \DPT{} positivo. Como control interno se exigieron al menos tres pares válidos por etapa, con una cobertura mínima del 50\,\% de los picos R.
+
+\newpage
+\subsection{Del latido al promedio de la etapa}
+Para $t_d>t_o$ se estimó la velocidad diferencial de la onda de pulso (PWV) con las longitudes externas de la Tabla~\ref{tab:personas} en metros y los tiempos en segundos.
+\begin{equation}
+\mathrm{PWV}_i=\frac{L_{\mathrm{brazo}}-L_{\mathrm{oreja}}}{t_{d,i}-t_{o,i}} .
+\end{equation}
+En reposo, las marcas de S02 aparecieron 153 y 237~ms después de R en oreja y dedo (Fig.~\ref{fig:marcas}). Los 84~ms de diferencia dieron $0.73/0.084=8.69$~m/s. La PWV describe la propagación de la onda. Se promedió por etapa.
+
+% P2_CADAA_SUJ02_fig3_intervalos.webp
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.42\textwidth]{P2_CADAA_SUJ02_fig3_intervalos.png} % Ajusta el tamaño aquí
+    \caption{Cada punto es un latido de S02. Los rombos indican la media y las barras, $\pm1$ desviación estándar (DE). Con las piernas elevadas se acortaron ambos tiempos y aumentó la PWV.}
+    \label{fig:intervalos}
+\end{figure}
+
+\subsection{De los tiempos a la presión}
+Los 176 latidos de S02 (58, 59 y 59 por etapa, Fig.~\ref{fig:intervalos}) dieron tres puntos, uno por lectura de presión. Con $x$ igual al PAT o \DPT{} medio en ms se ajustaron por mínimos cuadrados $\hat y=ax+b$ y $\hat y=a\ln(x)+b$ para cada presión.
+
+% P2_CADAA_SUJ02_fig4_regresion.webp
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.42\textwidth]{P2_CADAA_SUJ02_fig4_regresion.png} % Ajusta el tamaño aquí
+    \caption{Cada punto asocia un tiempo medio con una lectura de S02. Las barras indican $\pm1$ DE entre latidos. El ajuste lineal (continuo) y el logarítmico (discontinuo) casi coinciden.}
+    \label{fig:individual}
+\end{figure}
+
+% P2_CADAA_SUJ02_fig5_residuos.webp
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.42\textwidth]{P2_CADAA_SUJ02_fig5_residuos.png} % Ajusta el tamaño aquí
+    \caption{El residuo es la presión de referencia menos la estimada. En E2 y E3 de S02, los residuos del PAT se acercaron más a cero.}
+    \label{fig:erroresind}
+\end{figure}
+
+% Las doce ventanas, incluida la que quedó fuera de las regresiones.
+\twocolumn[{\begin{minipage}{\textwidth}
+\titulodetabla{Señales y tiempos de los últimos 40 segundos junto con la lectura de presión de cada etapa}\label{tab:etapas}
+\centering\footnotesize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.04}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcrrrcccrrr@{}}\toprule
+ & &\multicolumn{3}{c}{SNR (dB)} & \multicolumn{3}{c}{Media $\pm$ DE entre latidos aceptados} & \multicolumn{1}{c}{Presión} &\multicolumn{2}{c}{FC (lpm)}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-9}\cmidrule(l){10-11}
+ID & Etapa & ECG & Oreja & Dedo & PAT (ms) & \DPT{} (ms) & PWV (m/s) & SBP/DBP & Ref. & ECG \\\midrule
+S01 & E1 & 10.1 & 38.4 & 41.7 & \de{205.35}{5.80} & \de{52.86}{4.58} & \de{12.57}{1.06} & 130/90 & 64 & 76.1\\
+ & E2 & 11.9 & 31.7 & 37.9 & \de{201.87}{9.31} & \de{54.30}{10.25} & \de{12.72}{3.62} & 131/98 & 68 & 90.6\\
+ & E3 & 13.4 & 36.4 & 46.8 & \de{208.20}{5.29} & \de{57.35}{5.15} & \de{11.60}{1.09} & 126/94 & 68 & 72.6\\
+\addlinespace[2pt]
+S02 & E1 & 22.4 & 34.7 & 32.3 & \de{235.69}{4.60} & \de{83.43}{4.79} & \de{8.78}{0.51} & 117/81 & 84 & 88.4\\
+ & E2 & 15.3 & 35.3 & 34.8 & \de{222.37}{3.41} & \de{74.56}{2.75} & \de{9.80}{0.36} & 126/89 & 86 & 89.9\\
+ & E3 & 19.7 & 35.5 & 35.1 & \de{229.69}{6.83} & \de{75.24}{4.98} & \de{9.75}{0.67} & 120/85 & 80 & 88.8\\
+\addlinespace[2pt]
+S03 & E1 & 19.8 & 29.4 & 38.4 & \de{244.92}{2.84} & \de{67.59}{6.00} & \de{11.03}{0.96} & 113/70 & 59 & 59.2\\
+ & E2 & 10.8 & 30.7 & 37.7 & \de{236.28}{3.98} & \de{65.60}{3.67} & \de{11.32}{0.65} & 121/79 & 60 & 59.7\\
+ & E3 & 17.4 & 30.5 & 37.8 & \de{231.56}{3.38} & \de{58.15}{3.98} & \de{12.79}{0.92} & 118/79 & 63 & 62.5\\
+\addlinespace[2pt]
+S04 & E1 & 7.4 & 34.6 & 39.7 & \de{240.26}{6.97} & \de{81.32}{4.57} & \de{7.77}{0.44} & 110/80 & 78 & 80.0\\
+ & E2 & 12.9 & 40.6 & 37.2 & \de{217.31}{5.86} & \de{65.17}{15.38} & \de{10.57}{4.27} & 114/91 & 99 & 95.1\\
+ & E3 & 12.0 & 37.1 & --- & --- & --- & --- & 107/83 & 78 & 81.9\\
+\bottomrule
+\end{tabular*}
+\par\smallskip\raggedright Presión en mmHg. La frecuencia de pulso de referencia se obtuvo del baumanómetro. La frecuencia cardiaca (FC) del ECG se calculó como $60/\overline{RR}$, con el intervalo entre picos R en segundos. Los guiones indican que faltó una señal válida.
+\end{minipage}\par\vspace{5pt}}]
+\section{Resultados}
+\subsection{Calidad y selección de ciclos}
+Se aceptaron 559 de 629 ciclos (88.9\,\%). Se descartaron 12 por orden inverso, 55 por marcas ausentes y tres por rebasar la ventana. En las 11 etapas útiles ambas PPG superaron 12~dB (mínimo de 29.35~dB, Tabla~\ref{tab:etapas}).
+
+Solo se excluyó E3 de S04. Desde los 451.2~s, la señal del dedo quedó fija durante 48.9~s. Ninguno de los 54 picos R tuvo un par válido. La lectura de 107/83~mmHg se conservó en el resumen de presiones y se excluyó de la regresión.
+
+En E2 de S04 ambas PPG superaron 37~dB, pero en diez pares la marca del dedo precedió a la de la oreja. La media con signo fue 33.65~ms y la de los 52 pares positivos, 65.17~ms.
+
+En S01, el IR de la oreja en E3 quedó bajo el rango objetivo (30.89--31.72\,\% de escala) con una SNR de 36.4~dB. El ECG alcanzó un extremo del ADC en cuatro muestras de S01 en E1 y en 27 de S04 en E3.
+
+Los contadores de pérdidas de reloj y de cola del ECG quedaron en cero. Hubo 35/6, 36/55, 48/38 y 19/38 incidencias ópticas (oreja/dedo) en S01--S04. Las 48\,927 filas sin alineación confirmada en S04 impiden asegurar una captura sin pérdidas.
+
+\subsection{Cambios respecto del reposo}
+\noindent\begin{minipage}{\columnwidth}
+\titulodetabla{Media y DE entre participantes}\label{tab:cohorte}
+\centering\footnotesize\setlength{\tabcolsep}{1.3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccc@{}}\toprule
+Variable & E1 & E2 & E3\\\midrule
+PAT (ms) & \de{231.56}{17.87} & \de{219.46}{14.20} & \de{223.15}{12.98}\\
+R--oreja (ms) & \de{160.26}{11.80} & \de{154.55}{10.95} & \de{159.57}{12.12}\\
+\DPT{} (ms) & \de{71.30}{14.16} & \de{64.91}{8.29} & \de{63.58}{10.11}\\
+PWV (m/s) & \de{10.04}{2.17} & \de{11.10}{1.24} & \de{11.38}{1.53}\\
+SBP & \de{117.50}{8.81} & \de{123.00}{7.26} & \de{117.75}{7.93}\\
+DBP & \de{80.25}{8.18} & \de{89.25}{7.85} & \de{85.25}{6.34}\\
+\bottomrule
+\end{tabular*}
+\par\smallskip\raggedright Tiempos y PWV de 4, 4 y 3 personas en E1, E2 y E3, respectivamente. Presiones (mmHg) de las cuatro en cada etapa.
+\end{minipage}\par
+\newpage
+% Análisis grupal. Tres gráficas de analisis_ProyectoFinal_Grupal.m.
+% DualPPG_grupo_fig1_etapas.webp
+\figura{DualPPG_grupo_fig1_etapas.png}{Cada trazo gris sigue a una persona. Los rombos y las barras indican la media y $\pm1$ DE entre participantes. La trayectoria de S04 termina en E2 por la pérdida de señal en el dedo.}{fig:trayectorias}
+
+\emph{Elevación de piernas.} En las cuatro personas subieron ambas presiones y el pulso llegó antes al dedo respecto a R (Tabla~\ref{tab:cohorte} y Fig.~\ref{fig:trayectorias}). La SBP subió \de{5.50}{3.70}~mmHg y la DBP \de{9.00}{1.41}~mmHg. Los cambios medios fueron \de{-12.10}{8.28}~ms en el PAT, \de{-6.39}{7.79}~ms en el \DPT{} y \de{1.06}{1.22}~m/s en la PWV.
+
+Para los mismos latidos, el intervalo R--oreja se obtuvo como $t_o-t_R=\mathrm{PAT}_d-\DPT$. De E1 a E2 cambió $-4.92$, $-4.45$, $-6.66$ y $-6.81$~ms en S01, S02, S03 y S04, respectivamente.
+
+En S01 y S03 el PAT se acortó 3.48 y 8.65~ms y el \DPT{} varió $+1.43$ y $-1.99$~ms. En S02, al subir la presión de 117/81 a 126/89~mmHg, el PAT se acortó 13.32~ms y el \DPT{} disminuyó 8.87~ms. En S04 el \DPT{} se redujo 16.15~ms.
+
+\emph{Recuperación tras la prensión.} En los tres casos con señales útiles, los cambios de E3 respecto al reposo fueron \de{-5.51}{8.11}~ms en el PAT, \de{-4.38}{7.71}~ms en el \DPT{} y \de{0.58}{1.40}~m/s en la PWV. En el grupo de cuatro, el cambio medio fue pequeño en la sistólica (\de{0.25}{4.43}~mmHg) y mayor en la diastólica (\de{5.00}{2.71}~mmHg).
+% Los modelos emplean un punto por sujeto y etapa.
+\twocolumn[{\begin{minipage}{\textwidth}
+\titulodetabla{Ajustes individuales y grupales de presión arterial por mínimos cuadrados}\label{tab:modelos}
+\centering\footnotesize\setlength{\tabcolsep}{1.9pt}\renewcommand{\arraystretch}{1.12}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lllrrrrrrrrrr@{}}\toprule
+\multicolumn{3}{c}{Modelo} & \multicolumn{2}{c}{S01} & \multicolumn{2}{c}{S02} & \multicolumn{2}{c}{S03} & \multicolumn{4}{c}{Grupo ($M=11$)}\\
+\cmidrule(lr){1-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}\cmidrule(l){10-13}
+$y$ & $x$ & Forma & $R^2$ & RMSE & $R^2$ & RMSE & $R^2$ & RMSE & $a$ & $b$ & $R^2$ & RMSE\\\midrule
+SBP & \DPT & Lineal & 0.763 & 1.05 & 0.639 & 2.25 & 0.114 & 3.11 & $-0.4061$ & 147.70 & 0.384 & 5.23\\
+ & \DPT & Log. & 0.755 & 1.07 & 0.642 & 2.24 & 0.106 & 3.12 & $-27.9902$ & 237.86 & 0.408 & 5.13\\
+ & PAT & Lineal & 0.854 & 0.83 & 0.983 & 0.49 & 0.550 & 2.21 & $-0.3838$ & 206.85 & 0.665 & 3.86\\
+ & PAT & Log. & 0.851 & 0.83 & 0.985 & 0.46 & 0.543 & 2.23 & $-85.3523$ & 582.60 & \textbf{0.667} & \textbf{3.85}\\
+\midrule
+DBP & \DPT & Lineal & 0.098 & 3.10 & 0.807 & 1.43 & 0.440 & 3.18 & $-0.3408$ & 107.88 & 0.199 & 6.96\\
+ & \DPT & Log. & 0.104 & 3.09 & 0.810 & 1.42 & 0.427 & 3.21 & $-23.7515$ & 184.64 & 0.216 & 6.88\\
+ & PAT & Lineal & 0.302 & 2.73 & 0.997 & 0.19 & 0.879 & 1.48 & $-0.5131$ & 200.46 & \textbf{0.873} & \textbf{2.77}\\
+ & PAT & Log. & 0.306 & 2.72 & 0.996 & 0.21 & 0.874 & 1.50 & $-113.3992$ & 698.98 & 0.865 & 2.86\\
+\bottomrule
+\end{tabular*}
+\par\smallskip\raggedright Cada ajuste individual tuvo tres puntos y dos coeficientes (un grado de libertad residual). S04 aportó dos etapas solo al grupo. La negrita destaca el menor RMSE (mmHg) grupal por presión y su $R^2$.
+\end{minipage}\par\vspace{5pt}}]
+\subsection{¿Qué intervalo dio el menor error?}
+Los ocho modelos usaron las mismas 11 etapas (Tabla~\ref{tab:modelos}). El coeficiente de determinación $R^2$ describe la proporción de variación explicada y la raíz del error cuadrático medio (RMSE), el error en mmHg. Para $M$ datos y residuos $e_i=y_i-\hat y_i$,
+\begin{equation}
+ R^2=1-\frac{\sum_i e_i^2}{\sum_i(y_i-\bar y)^2},\qquad
+ \mathrm{RMSE}=\sqrt{\frac{1}{M}\sum_i e_i^2}.
+\end{equation}
+% DualPPG_grupo_fig2_regresion.webp
+\figura{DualPPG_grupo_fig2_regresion.png}{Cada punto representa una etapa de una persona. Los tiempos más cortos se asociaron con presiones más altas. Los puntos se agrupan más cerca de las curvas del PAT.}{fig:ajustegr}
+% DualPPG_grupo_fig3_residuos.webp
+\figura{DualPPG_grupo_fig3_residuos.png}{Residuos grupales en mmHg. A la izquierda del cero se sobreestimó la presión y a la derecha se subestimó. La distancia al cero muestra la magnitud del error.}{fig:resgr}
+
+\newpage
+\section{Discusión}
+De E1 a E2, el intervalo R--oreja se acortó en los cuatro casos (cambio medio de \de{-5.71}{1.20}~ms). Este intervalo incluye parte del PEP y el tránsito hasta la oreja~\eqref{eq:tiempos}. El cambio del \DPT{} osciló entre $-16.15$ y $+1.43$~ms.
+
+En S02 la sistólica bajó de 126 a 120~mmHg entre E2 y E3. El \DPT{} apenas pasó de 74.56 a 75.24~ms. La recta estimó 123.36 y 122.86~mmHg y reflejó solo 0.50~mmHg del descenso de 6~mmHg. El PAT distinguió mejor las etapas (Figs.~\ref{fig:individual} y~\ref{fig:erroresind}).
+
+Al pasar del mejor ajuste grupal con \DPT{} al mejor con PAT, el RMSE bajó de 5.13 a 3.85~mmHg en la sistólica y de 6.88 a 2.77~mmHg en la diastólica (Figs.~\ref{fig:ajustegr} y~\ref{fig:resgr}). Para la sistólica, el PAT logarítmico redujo el RMSE solo 0.01~mmHg frente al lineal. En E2 de S04 estimó 123.29~mmHg frente a los 114~mmHg medidos.
+
+\section{Conclusiones}
+\emph{El PAT permitió estimar ambas presiones con menor error que el \DPT{} en las 11 etapas estudiadas.} Se logró registrar las tres señales y comparar los dos métodos con las lecturas del baumanómetro.
+
+El desacoplo fue parcial. Al elevar las piernas, el pulso se adelantó casi por igual en la oreja y el dedo en S01 y S03. En S02 y S04 el adelanto fue mayor en el dedo y se redujo el \DPT{}.
+
+Los errores corresponden a las etapas usadas para ajustar los modelos. Su precisión en nuevos registros queda por evaluar.
+
+\begin{thebibliography}{5}\footnotesize
+\bibitem{mukkamala} R. Mukkamala \emph{et al.}, «Toward ubiquitous blood pressure monitoring via pulse transit time: Theory and practice», \emph{IEEE Trans. Biomed. Eng.}, vol.~62, pp.~1879--1901, 2015. \href{https://doi.org/10.1109/TBME.2015.2441951}{doi 10.1109/TBME.2015.2441951}.
+\bibitem{zhang} G. Zhang \emph{et al.}, «Pulse arrival time is not an adequate surrogate for pulse transit time as a marker of blood pressure», \emph{J. Appl. Physiol.}, vol.~111, pp.~1681--1686, 2011. \href{https://doi.org/10.1152/japplphysiol.00980.2011}{doi 10.1152/japplphysiol.00980.2011}.
+\bibitem{guia} Universidad Veracruzana, \emph{Medición diferencial de fotopletismografía (Dual-PPG) y estimación no invasiva de presión arterial mediante desacoplo hemodinámico}, proyecto final, seccs.~3--6 y anexos A y B.
+\bibitem{max} Maxim Integrated, \href{https://www.analog.com/media/en/technical-documentation/data-sheets/max30102.pdf}{\emph{MAX30102. High-Sensitivity Pulse Oximeter and Heart-Rate Sensor for Wearable Health}}, rev.~1, tablas~5--8, 2018.
+\bibitem{welch} P.~D. Welch, «The use of fast Fourier transform for the estimation of power spectra: A method based on time averaging over short, modified periodograms», \emph{IEEE Trans. Audio Electroacoust.}, vol.~15, pp.~70--73, 1967. \href{https://doi.org/10.1109/TAU.1967.1161901}{doi 10.1109/TAU.1967.1161901}.
+\end{thebibliography}
+\end{document}
