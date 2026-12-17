@@ -1,2 +1,0 @@
-Etapa,Desde_s,Hasta_s,Filas,Inicio40_s,Fin40_s,Filas40,SNR_ECG_dB,SNR_Oreja_dB,SNR_Dedo_dB,SNR40_ECG_dB,SNR40_Oreja_dB,SNR40_Dedo_dB,OrejaMed_pct,DedoMed_pct,OrejaFuera_pct,DedoFuera_pct,OrejaMin_pct,DedoMin_pct,OrejaMax_pct,DedoMax_pct,HzECG,HzIR_Oreja_QC,HzIR_Dedo_QC,SinAlertasGlobal
-0,0,10.017002,10017,NaN,NaN,0,22.6212335,37.9129069,33.9874582,NaN,NaN,NaN,54.9806785,56.9143559,0,0,54.5972999,56.2807323,55.4331033,57.1565901,1000.0011,399.021584,398.921753,0
