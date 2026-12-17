@@ -1,0 +1,12 @@
+Comando,Nominal_s,Objetivo_s,UltimaFila_s,RelojPC_s,MarcaConfirmada_s,Indicacion
+S,0,0,0,0,0,Inicio en etapa 0
+1,60.000,60.000000,60.007239,60.014851,60.014234,"REPOSO. Permanece en silencio y con los pies apoyados."
+AVISO,140.000,140.014234,140.021234,140.037013,NaN,"MEDIR PA 1 AHORA. Activa el equipo del brazo izquierdo. Anota SBP1, DBP1 y FC1."
+2,180.000,180.014234,180.021234,180.028961,180.028234,"ELEVAR PIERNAS. Apoya los talones. Empiezan 20 s de estabilización."
+AVISO,200.000,200.028234,200.030234,200.046805,NaN,"Comienzan los 120 s útiles de elevación. Mantén las piernas apoyadas."
+AVISO,280.000,280.028234,280.037234,280.053451,NaN,"MEDIR PA 2 AHORA. Activa el equipo izquierdo. Anota SBP2, DBP2 y FC2."
+0,320.000,320.028234,320.037234,320.046096,320.045237,"RECUPERACIÓN. Baja los pies al suelo y descansa 60 s."
+3,380.000,380.045237,380.046234,380.054380,380.054234,"PRENSIÓN. Aprieta con la mano izquierda 75 s, Borg 5-6/10. Respira normalmente."
+AVISO,455.000,455.054234,455.055234,455.070672,NaN,"SUELTA AHORA y activa de inmediato el equipo izquierdo. Anota SBP3, DBP3 y FC3."
+AVISO,495.000,495.054234,495.060234,495.080128,NaN,"Fin de la ventana prevista del manguito. Mantén la postura 5 s más."
+X,500.000,500.054234,500.058240,500.066347,500.065990,"Fin de la adquisición. Esperando los contadores de la placa."
